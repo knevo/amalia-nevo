@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>עמליה ונבו · התמונות שלכם</title>
+<meta property="og:title" content="התמונות שלכם מהחתונה של עמליה ונבו">
+<meta property="og:description" content="ריכזנו כאן את כל התמונות שבהן אתם מופיעים">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600&family=Frank+Ruhl+Libre:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tender, quiet, a printed wedding album handed to one guest
+   IDEA: the page is your own album, only your photos, in the order the day happened
+   PICTURE: the photo wall itself, justified rows like prints laid on linen
+   COLOUR and TYPE: linen ground, warm ink, one bronze accent; Frank Ruhl Libre over Assistant
+   LAYOUT: centred title, sticky section chips, edge-to-edge photo rows, full-screen viewer */
+:root{color-scheme:light dark;--bg:light-dark(#f3eee8,#1b1916);--ink:light-dark(#2a2521,#efe8df);--muted:light-dark(#7a6e64,#a89c90);--line:light-dark(#ddd3c8,#36302b);--chip:light-dark(#e8e0d6,#2a2622);--accent:light-dark(#8a6a4f,#cfae8f);--rh:128px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Assistant,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+body.lock{overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+@media (min-width:700px){:root{--rh:200px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{text-align:center;padding:calc(44px + env(safe-area-inset-top)) 20px 26px}
+.date{margin:0;color:var(--muted);font-size:15px}
+h1{font:500 clamp(40px,9vw,58px)/1.05 "Frank Ruhl Libre",Georgia,serif;margin:6px 0 14px;text-wrap:balance}
+.rule{width:44px;height:1px;background:var(--accent);margin:0 auto 16px;border:0}
+.hello{margin:0 auto;max-width:34ch;font-size:18px;text-wrap:balance}
+</style>
+<header class="top">
+  <p class="date">27.08.2026</p>
+  <h1>עמליה ונבו</h1>
+  <hr class="rule">
+  <p id="hello" class="hello">טוענים את התמונות שלכם…</p>
+</header>
+
+<style>
+.tools{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;border-radius:999px;background:var(--chip);padding:9px 15px;min-height:40px;font-size:15px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chip small{opacity:.7;margin-inline-start:4px;font-size:13px}
+.bar{display:flex;align-items:center;gap:8px;padding:4px 14px 10px;font-size:15px;color:var(--muted)}
+.bar span{flex:1}
+.tbtn{border:1px solid var(--line);background:transparent;border-radius:10px;padding:8px 13px;min-height:40px;font-size:15px;color:var(--ink)}
+</style>
+<div id="tools" class="tools" hidden>
+  <nav id="chips" class="chips" aria-label="חלקי הערב"></nav>
+  <div class="bar"><span id="count"></span><button id="selBtn" class="tbtn">בחירה</button><button id="allBtn" class="tbtn">שמירת הכל</button></div>
+</div>
+
+<style>
+.grid{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
+.grid::after{content:"";flex-grow:1e4}
+.ph{position:relative;flex:var(--ar) 1 calc(var(--ar) * var(--rh));aspect-ratio:var(--ar);border:0;padding:0;background:var(--chip);overflow:hidden;border-radius:3px}
+.ph img{display:block;width:100%;height:100%;object-fit:cover;transition:opacity .4s}
+.ph img:not(.ok){opacity:0}
+.ph.on::after{content:"✓";position:absolute;top:8px;inset-inline-start:8px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font:600 16px/28px Assistant,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+.ph.on img{opacity:.72}
+.selecting .ph:not(.on)::after{content:"";position:absolute;top:8px;inset-inline-start:8px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 3px #0006}
+.msg{max-width:36ch;margin:30px auto;text-align:center;color:var(--muted);padding:0 20px}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:40px 20px calc(90px + env(safe-area-inset-bottom))}
+</style>
+<main id="grid" class="grid"></main>
+<p id="msg" class="msg" hidden></p>
+<footer>צילום: Sasha Kozlov Photography</footer>
+
+<style>
+.viewer{position:fixed;inset:0;z-index:20;background:#0d0c0b;color:#f3eee8}
+.track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;padding:calc(58px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom))}
+.slide img{max-width:100%;max-height:100%;object-fit:contain}
+.vtop{position:absolute;top:0;inset-inline:0;z-index:2;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:linear-gradient(#000a,#0000)}
+.vtop span{flex:1;text-align:center;font-size:15px;opacity:.8}
+.vbtn{background:#ffffff1f;border:0;border-radius:10px;padding:9px 14px;min-height:44px;color:#fff;font-size:16px}
+.nav{position:absolute;top:50%;translate:0 -50%;width:48px;height:64px;border:0;border-radius:10px;background:#ffffff1a;color:#fff;font-size:34px;line-height:1}
+.nav.prev{right:12px}.nav.next{left:12px}
+@media (pointer:coarse){.nav{display:none}}
+</style>
+<div id="viewer" class="viewer" hidden role="dialog" aria-label="תמונה">
+  <div class="vtop"><button id="vClose" class="vbtn">סגירה</button><span id="vPos"></span><button id="vSave" class="vbtn">שמירה</button></div>
+  <div id="track" class="track"></div>
+  <button id="vPrev" class="nav prev" aria-label="התמונה הקודמת">›</button>
+  <button id="vNext" class="nav next" aria-label="התמונה הבאה">‹</button>
+</div>
+
+<style>
+.selbar{position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10;display:flex;align-items:center;gap:8px;max-width:560px;margin:auto;padding:10px 12px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 8px 30px #0004}
+.selbar span{flex:1;font-size:16px}
+.selbar button{border:0;border-radius:10px;padding:9px 14px;min-height:44px;font-size:16px;background:transparent;color:var(--bg)}
+.selbar .go{background:var(--accent);color:#fff;font-weight:600}
+.sheet{position:fixed;inset:0;z-index:30;background:#0008;display:grid;place-items:end center;padding:12px}
+.sheetbox{width:min(100%,440px);background:var(--bg);border-radius:18px;padding:22px 20px calc(18px + env(safe-area-inset-bottom));text-align:center}
+.sheetbox p{margin:0 0 14px;font-size:17px}
+.prog{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin-bottom:16px}
+.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.sheetbox button{display:block;width:100%;border:0;border-radius:12px;min-height:48px;margin-top:8px;font-size:17px;background:var(--chip)}
+.sheetbox .go{background:var(--accent);color:#fff;font-weight:600}
+</style>
+<div id="selbar" class="selbar" hidden><span id="selCount"></span><button id="selAll">הכל</button><button id="selCancel">ביטול</button><button id="selSave" class="go">שמירה</button></div>
+<div id="sheet" class="sheet" hidden><div class="sheetbox" role="dialog" aria-live="polite"><p id="sheetText"></p><div class="prog"><i id="progFill"></i></div><button id="sheetGo" class="go" hidden></button><button id="sheetClose">סגירה</button></div></div>
+
+<script>
+{
+const META = {"scenes": ["החופה המרגשת", "הכנות", "המסיבה", "כתובה", "עיצוב המקום", "צילומי זוגיות", "צילומי משפחות", "קבלת פנים"], "iter": 250000};
+const GP = 'https://lh3.googleusercontent.com/pw/';
+const $ = id => document.getElementById(id);
+let CDN = '', items = [], shown = [], scene = -1, selecting = false, vIdx = 0, io = null, cancelSave = false;
+const sel = new Set(), byPt = new Map();
+
+const b64d = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const plural = n => n === 1 ? 'תמונה אחת' : n + ' תמונות';
+const gUrl = (it, size) => GP + it.g + '=' + size;
+const ptUrl = (it, res) => CDN + res + '/' + it.pt + '.jpg';
+
+async function inflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return JSON.parse(await new Response(stream).text());
+}
+async function openKey(k) {
+  const raw = b64d(k);
+  if (raw.length !== 16) throw new Error('bad key');
+  const fid = hex(await crypto.subtle.digest('SHA-256', raw)).slice(0, 24);
+  const r = await fetch('p-' + fid + '.bin');
+  if (!r.ok) throw new Error('missing');
+  const buf = new Uint8Array(await r.arrayBuffer());
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+  return inflate(new Uint8Array(plain));
+}
+
+function fail(text) { $('hello').textContent = 'היי!'; $('msg').textContent = text; $('msg').hidden = false; }
+
+async function start() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  const keys = (q.get('k') || '').split('.').filter(Boolean);
+  const name = (q.get('n') || '').trim().slice(0, 60);
+  if (!keys.length) return fail('הקישור לא שלם. כדאי לפתוח אותו שוב ישירות מההודעה ששלחנו.');
+  if (!window.crypto?.subtle || !window.DecompressionStream) return fail('הדפדפן הזה ישן מדי בשביל הדף. אפשר לנסות לפתוח את הקישור בכרום או בספארי מעודכנים.');
+  let loaded = 0;
+  for (const k of keys) {
+    try {
+      const data = await openKey(k);
+      CDN = data.cdn;
+      for (const [pt, g, ar, s, ts] of data.p) if (!byPt.has(pt)) { const it = { pt, g, ar, s, ts }; byPt.set(pt, it); items.push(it); }
+      loaded++;
+    } catch (e) { /* skip a broken key, keep the others */ }
+  }
+  if (!loaded) return fail('לא הצלחנו לפתוח את הקישור. כדאי לבדוק שהוא הועתק במלואו.');
+  items.sort((a, b) => a.ts - b.ts || a.pt - b.pt);
+  $('hello').textContent = (name ? 'היי ' + name + '! ' : 'היי! ') + 'ריכזנו כאן ' + plural(items.length) + ' מהחתונה שבהן אתם מופיעים.';
+  if (name) document.title = name + ' · עמליה ונבו';
+  drawChips(); render(); $('tools').hidden = false;
+}
+
+function drawChips() {
+  const counts = META.scenes.map((_, i) => items.filter(it => it.s === i).length);
+  const chip = (i, label, n) => `<button class="chip" data-s="${i}" aria-pressed="${scene === i}">${label}<small>${n}</small></button>`;
+  const used = META.scenes.map((s, i) => [i, s, counts[i]]).filter(x => x[2] > 0);
+  $('chips').innerHTML = chip(-1, 'הכל', items.length) + (used.length > 1 ? used.map(([i, s, n]) => chip(i, s.replace(/[&<>"']/g, ''), n)).join('') : '');
+}
+
+function render() {
+  shown = scene < 0 ? items : items.filter(it => it.s === scene);
+  $('grid').innerHTML = shown.map((it, i) =>
+    `<button class="ph${sel.has(it.pt) ? ' on' : ''}" style="--ar:${+it.ar}" data-i="${i}" aria-label="תמונה ${i + 1}"><img loading="lazy" decoding="async" alt="" data-pt="${+it.pt}" src="${gUrl(it, 'h400')}"></button>`).join('');
+  $('count').textContent = plural(shown.length);
+}
+
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  scene = +b.dataset.s; drawChips(); render(); window.scrollTo({ top: $('tools').offsetTop, behavior: 'smooth' });
+});
+$('grid').addEventListener('load', e => { if (e.target.tagName === 'IMG') e.target.classList.add('ok'); }, true);
+$('grid').addEventListener('error', e => {
+  const img = e.target; if (img.tagName !== 'IMG' || img.dataset.fb) return;
+  img.dataset.fb = 1; img.src = ptUrl(byPt.get(+img.dataset.pt), 'smallres');
+}, true);
+$('grid').addEventListener('click', e => {
+  const b = e.target.closest('.ph'); if (!b) return;
+  const i = +b.dataset.i;
+  if (selecting) { const pt = shown[i].pt; sel.has(pt) ? sel.delete(pt) : sel.add(pt); b.classList.toggle('on', sel.has(pt)); updSel(); }
+  else openViewer(i);
+});
+
+// selection
+function updSel() { $('selCount').textContent = sel.size ? 'נבחרו ' + sel.size : 'בחרו תמונות'; $('selSave').disabled = !sel.size; }
+function setSelecting(on) { selecting = on; document.body.classList.toggle('selecting', on); $('selbar').hidden = !on; if (!on) { sel.clear(); render(); } updSel(); }
+$('selBtn').onclick = () => setSelecting(!selecting);
+$('selCancel').onclick = () => setSelecting(false);
+$('selAll').onclick = () => { shown.forEach(it => sel.add(it.pt)); render(); updSel(); };
+$('selSave').onclick = () => saveItems(items.filter(it => sel.has(it.pt)));
+$('allBtn').onclick = () => saveItems(shown.slice());
+
+// viewer
+function setPos(j) { vIdx = j; $('vPos').textContent = (j + 1) + ' / ' + shown.length; }
+function fill(slide) {
+  if (slide.firstChild) return;
+  const it = shown[+slide.dataset.j], img = new Image();
+  img.alt = ''; img.decoding = 'async';
+  img.onerror = () => { img.onerror = null; img.src = ptUrl(it, 'lowres'); };
+  img.src = gUrl(it, 'w2048-h2048');
+  slide.append(img);
+}
+function openViewer(i) {
+  const t = $('track');
+  t.innerHTML = shown.map((_, j) => `<div class="slide" data-j="${j}"></div>`).join('');
+  $('viewer').hidden = false; document.body.classList.add('lock');
+  io?.disconnect();
+  io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) fill(e.target); },
+    { root: t, rootMargin: '0px 100% 0px 100%' });
+  t.querySelectorAll('.slide').forEach(s => io.observe(s));
+  t.children[i].scrollIntoView({ block: 'nearest', inline: 'center' });
+  t.onscroll = () => { const j = Math.round(Math.abs(t.scrollLeft) / t.clientWidth); if (j !== vIdx && shown[j]) setPos(j); };
+  setPos(i);
+  history.pushState({ viewer: 1 }, '');
+}
+function closeViewer(fromPop) {
+  if ($('viewer').hidden) return;
+  $('viewer').hidden = true; document.body.classList.remove('lock'); io?.disconnect(); $('track').innerHTML = '';
+  if (!fromPop && history.state?.viewer) history.back();
+}
+function go(d) { const j = Math.max(0, Math.min(shown.length - 1, vIdx + d)); $('track').children[j]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }
+$('vClose').onclick = () => closeViewer(false);
+$('vPrev').onclick = () => go(-1);
+$('vNext').onclick = () => go(1);
+$('vSave').onclick = () => saveItems([shown[vIdx]]);
+addEventListener('popstate', () => closeViewer(true));
+addEventListener('keydown', e => {
+  if ($('viewer').hidden) return;
+  if (e.key === 'Escape') closeViewer(false);
+  if (e.key === 'ArrowLeft') go(1);
+  if (e.key === 'ArrowRight') go(-1);
+});
+
+// saving: share sheet on phones (lets people save straight to their photos), zip or file download elsewhere
+const phone = () => { try { return matchMedia('(pointer:coarse)').matches && !!navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch (e) { return false; } };
+// Google Photos images display anywhere but cannot be read by script from another site,
+// so files for the share sheet and the zip come from the photographer's 1600px copies.
+async function fetchFile(it) {
+  const r = await fetch(ptUrl(it, 'lowres'));
+  if (!r.ok) throw new Error('fetch');
+  return new File([await r.blob()], 'amalia-nevo-' + it.pt + '.jpg', { type: 'image/jpeg' });
+}
+function openOriginal(it) { const a = document.createElement('a'); a.href = gUrl(it, 'd'); a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); }
+function sheet(text, pct) { $('sheet').hidden = false; $('sheetText').textContent = text; $('progFill').style.width = (pct || 0) + '%'; }
+function downloadBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+function loadZip() { return window.JSZip ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); }); }
+
+async function saveItems(list) {
+  if (!list.length) return;
+  if (list.length === 1 && !phone()) return openOriginal(list[0]);  // computers: full-size original
+  cancelSave = false; $('sheetGo').hidden = true;
+  const files = [];
+  sheet(list.length === 1 ? 'מכינים את התמונה…' : 'מכינים ' + plural(list.length) + '…', 0);
+  for (let i = 0; i < list.length; i++) {
+    if (cancelSave) return;
+    try { files.push(await fetchFile(list[i])); } catch (e) { /* skip one that failed */ }
+    $('progFill').style.width = Math.round((i + 1) / list.length * 100) + '%';
+  }
+  if (!files.length) {
+    if (list.length === 1) {
+      $('sheetText').textContent = 'אפשר לפתוח את התמונה במלוא האיכות ולשמור אותה בלחיצה ארוכה.';
+      $('sheetGo').textContent = 'פתיחת התמונה'; $('sheetGo').hidden = false;
+      $('sheetGo').onclick = () => { window.open(gUrl(list[0], 's0'), '_blank', 'noopener'); closeSheet(); };
+      return;
+    }
+    return sheet('לא הצלחנו להוריד את התמונות. כדאי לנסות שוב בעוד רגע.', 0);
+  }
+  if (phone()) {
+    const BATCH = 20, parts = [];
+    for (let i = 0; i < files.length; i += BATCH) parts.push(files.slice(i, i + BATCH));
+    let n = 0;
+    const next = () => {
+      $('sheetText').textContent = parts.length > 1 ? 'מוכן. שומרים בחלקים, חלק ' + (n + 1) + ' מתוך ' + parts.length : 'מוכן לשמירה';
+      $('sheetGo').textContent = parts.length > 1 ? 'שמירת חלק ' + (n + 1) : 'שמירה לטלפון';
+      $('sheetGo').hidden = false;
+      $('sheetGo').onclick = async () => {
+        try { await navigator.share({ files: parts[n] }); } catch (e) { if (e.name !== 'AbortError') return; }
+        n++; n < parts.length ? next() : closeSheet();
+      };
+    };
+    next();
+  } else if (files.length === 1) {
+    downloadBlob(files[0], files[0].name); closeSheet();
+  } else {
+    $('sheetText').textContent = 'אורזים לקובץ אחד…';
+    try {
+      await loadZip();
+      const zip = new JSZip(); files.forEach(f => zip.file(f.name, f));
+      const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, m => { $('progFill').style.width = Math.round(m.percent) + '%'; });
+      downloadBlob(blob, 'amalia-nevo-photos.zip'); closeSheet();
+    } catch (e) { files.forEach(f => downloadBlob(f, f.name)); closeSheet(); }
+  }
+}
+function closeSheet() { cancelSave = true; $('sheet').hidden = true; }
+$('sheetClose').onclick = closeSheet;
+addEventListener('hashchange', () => location.reload());
+
+start().catch(() => fail('משהו השתבש בטעינה. כדאי לרענן את הדף.'));
+}
+</script>
+</body>
+</html>
