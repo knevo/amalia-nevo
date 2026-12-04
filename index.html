@@ -56,9 +56,23 @@ h1{font:500 clamp(40px,9vw,58px)/1.05 "Frank Ruhl Libre",Georgia,serif;margin:6p
 .bar{display:flex;align-items:center;gap:8px;padding:4px 14px 10px;font-size:15px;color:var(--muted)}
 .bar span{flex:1}
 .tbtn{border:1px solid var(--line);background:transparent;border-radius:10px;padding:8px 13px;min-height:40px;font-size:15px;color:var(--ink)}
+.faces{display:flex;align-items:center;gap:10px;overflow-x:auto;padding:8px 14px 6px;scrollbar-width:none}
+.faces::-webkit-scrollbar{display:none}
+.ftitle{flex:none;font-size:14px;color:var(--muted);white-space:nowrap}
+.face{flex:none;border:0;padding:0;background:none;border-radius:50%;line-height:0}
+.av{position:relative;display:block;width:46px;height:46px;border-radius:50%;overflow:hidden;background:var(--chip)}
+.av img{position:absolute;max-width:none}
+.face[aria-pressed=true] .av{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
+.picking .face:not([aria-pressed=true]) .av{opacity:.55}
+.frow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 14px 4px;font-size:14px;color:var(--muted)}
+.frow span{flex:1 1 auto}
+.seg{border:1px solid var(--line);background:transparent;border-radius:999px;padding:5px 13px;min-height:36px;font-size:14px;color:var(--ink)}
+.seg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 </style>
 <div id="tools" class="tools" hidden>
   <nav id="chips" class="chips" aria-label="חלקי הערב"></nav>
+  <div id="faces" class="faces" role="group" aria-label="סינון לפי פרצופים" hidden></div>
+  <div id="frow" class="frow" hidden><span id="ftext"></span><button class="seg" data-m="and">ביחד</button><button class="seg" data-m="or">כל אחד</button><button class="seg" id="fclear">ניקוי</button></div>
   <div class="bar"><span id="count"></span><button id="selBtn" class="tbtn">בחירה</button><button id="allBtn" class="tbtn">שמירת הכל</button></div>
 </div>
 
@@ -119,7 +133,8 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:40px 20px cal
 const META = {"scenes": ["החופה המרגשת", "הכנות", "המסיבה", "כתובה", "עיצוב המקום", "צילומי זוגיות", "צילומי משפחות", "קבלת פנים"], "iter": 250000};
 const GP = 'https://lh3.googleusercontent.com/pw/';
 const $ = id => document.getElementById(id);
-let CDN = '', items = [], shown = [], scene = -1, selecting = false, vIdx = 0, io = null, cancelSave = false, general = false;
+let CDN = '', items = [], shown = [], scene = -1, selecting = false, vIdx = 0, io = null, cancelSave = false, general = false, people = [], pMode = 'and';
+const selP = new Set();
 const sel = new Set(), byPt = new Map();
 
 const b64d = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
@@ -157,6 +172,10 @@ async function start() {
     try {
       const data = await openKey(k);
       CDN = data.cdn; if (data.all) general = true;
+      if (data.people) for (const [id, idx, avIdx, b] of data.people) {
+        const a = data.p[avIdx];
+        people.push({ id, pts: new Set(idx.map(i => data.p[i][0])), av: { pt: a[0], g: a[1], ar: a[2], b } });
+      }
       for (const [pt, g, ar, s, ts] of data.p) if (!byPt.has(pt)) { const it = { pt, g, ar, s, ts }; byPt.set(pt, it); items.push(it); }
       loaded++;
     } catch (e) { /* skip a broken key, keep the others */ }
@@ -167,18 +186,66 @@ async function start() {
     ? (name ? 'היי ' + name + '! ' : '') + 'ריכזנו כאן ' + plural(items.length) + ' מהחתונה.'
     : (name ? 'היי ' + name + '! ' : 'היי! ') + 'ריכזנו כאן ' + plural(items.length) + ' מהחתונה שבהן אתם מופיעים.';
   if (name) document.title = name + ' · עמליה ונבו';
-  drawChips(); render(); $('tools').hidden = false;
+  drawFaces(); refresh(); $('tools').hidden = false;
 }
 
-function drawChips() {
-  const counts = META.scenes.map((_, i) => items.filter(it => it.s === i).length);
+// face picker (only on links whose data carries people)
+function avatar(p, size) {
+  const a = p.av, [x1, y1, x2, y2] = a.b;
+  const W = size / (1.9 * Math.max(x2 - x1, (y2 - y1) / a.ar)), H = W / a.ar;
+  const left = size / 2 - (x1 + x2) / 2 * W, top = size / 2 - (y1 + y2) / 2 * H;
+  const req = Math.min(1200, Math.ceil(W * 2 / 100) * 100);
+  return `<span class="av"><img loading="lazy" decoding="async" alt="" data-pt="${+a.pt}" src="${gUrl(a, 'w' + req)}" style="width:${W.toFixed(1)}px;height:${H.toFixed(1)}px;left:${left.toFixed(1)}px;top:${top.toFixed(1)}px"></span>`;
+}
+function drawFaces() {
+  if (!people.length) return;
+  $('faces').hidden = false;
+  $('faces').innerHTML = '<span class="ftitle">מי בתמונה?</span>' + people.map((p, i) =>
+    `<button class="face" data-p="${+p.id}" aria-pressed="false" aria-label="אדם ${i + 1}, ${p.pts.size} תמונות">${avatar(p, 46)}</button>`).join('');
+}
+function base() {
+  if (!selP.size) return items;
+  const ps = people.filter(p => selP.has(p.id));
+  return items.filter(it => pMode === 'and' ? ps.every(p => p.pts.has(it.pt)) : ps.some(p => p.pts.has(it.pt)));
+}
+function updFaces() {
+  if (!people.length) return;
+  $('faces').classList.toggle('picking', selP.size > 0);
+  $('faces').querySelectorAll('.face').forEach(f => f.setAttribute('aria-pressed', selP.has(+f.dataset.p)));
+  $('frow').hidden = !selP.size;
+  $('ftext').textContent = selP.size === 1 ? 'נבחר אדם אחד' : 'נבחרו ' + selP.size + ' אנשים';
+  $('frow').querySelectorAll('[data-m]').forEach(b => { b.hidden = selP.size < 2; b.setAttribute('aria-pressed', b.dataset.m === pMode); });
+}
+function refresh() {
+  const b = base();
+  if (scene >= 0 && !b.some(it => it.s === scene)) scene = -1;
+  drawChips(b); render(b); updFaces();
+  const empty = !shown.length && selP.size > 0;
+  $('msg').hidden = !empty;
+  if (empty) $('msg').textContent = pMode === 'and' ? 'לא מצאנו תמונות שבהן כולם מופיעים יחד. אפשר ללחוץ על "כל אחד".' : 'לא מצאנו תמונות.';
+}
+const toGrid = () => { const y = $('grid').offsetTop - $('tools').offsetHeight - 4; if (scrollY > y) scrollTo({ top: y, behavior: 'smooth' }); };
+$('faces').addEventListener('click', e => {
+  const f = e.target.closest('.face'); if (!f) return;
+  const id = +f.dataset.p; selP.has(id) ? selP.delete(id) : selP.add(id);
+  refresh(); toGrid();
+});
+$('faces').addEventListener('error', e => { const img = e.target; if (img.tagName !== 'IMG' || img.dataset.fb) return; img.dataset.fb = 1; img.src = ptUrl({ pt: +img.dataset.pt }, 'lowres'); }, true);
+$('frow').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'fclear') selP.clear(); else pMode = b.dataset.m;
+  refresh(); toGrid();
+});
+
+function drawChips(list = base()) {
+  const counts = META.scenes.map((_, i) => list.filter(it => it.s === i).length);
   const chip = (i, label, n) => `<button class="chip" data-s="${i}" aria-pressed="${scene === i}">${label}<small>${n}</small></button>`;
   const used = META.scenes.map((s, i) => [i, s, counts[i]]).filter(x => x[2] > 0);
-  $('chips').innerHTML = chip(-1, 'הכל', items.length) + (used.length > 1 ? used.map(([i, s, n]) => chip(i, s.replace(/[&<>"']/g, ''), n)).join('') : '');
+  $('chips').innerHTML = chip(-1, 'הכל', list.length) + (used.length > 1 ? used.map(([i, s, n]) => chip(i, s.replace(/[&<>"']/g, ''), n)).join('') : '');
 }
 
-function render() {
-  shown = scene < 0 ? items : items.filter(it => it.s === scene);
+function render(list = base()) {
+  shown = scene < 0 ? list : list.filter(it => it.s === scene);
   $('grid').innerHTML = shown.map((it, i) =>
     `<button class="ph${sel.has(it.pt) ? ' on' : ''}" style="--ar:${+it.ar}" data-i="${i}" aria-label="תמונה ${i + 1}"><img loading="lazy" decoding="async" alt="" data-pt="${+it.pt}" src="${gUrl(it, 'h400')}"></button>`).join('');
   $('count').textContent = plural(shown.length);
@@ -186,7 +253,7 @@ function render() {
 
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
-  scene = +b.dataset.s; drawChips(); render(); window.scrollTo({ top: $('tools').offsetTop, behavior: 'smooth' });
+  scene = +b.dataset.s; drawChips(); render(); toGrid();
 });
 $('grid').addEventListener('load', e => { if (e.target.tagName === 'IMG') e.target.classList.add('ok'); }, true);
 $('grid').addEventListener('error', e => {
