@@ -119,12 +119,12 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:40px 20px cal
 const META = {"scenes": ["החופה המרגשת", "הכנות", "המסיבה", "כתובה", "עיצוב המקום", "צילומי זוגיות", "צילומי משפחות", "קבלת פנים"], "iter": 250000};
 const GP = 'https://lh3.googleusercontent.com/pw/';
 const $ = id => document.getElementById(id);
-let CDN = '', items = [], shown = [], scene = -1, selecting = false, vIdx = 0, io = null, cancelSave = false;
+let CDN = '', items = [], shown = [], scene = -1, selecting = false, vIdx = 0, io = null, cancelSave = false, general = false;
 const sel = new Set(), byPt = new Map();
 
 const b64d = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-const plural = n => n === 1 ? 'תמונה אחת' : n + ' תמונות';
+const plural = n => n === 1 ? 'תמונה אחת' : n.toLocaleString('he-IL') + ' תמונות';
 const gUrl = (it, size) => GP + it.g + '=' + size;
 const ptUrl = (it, res) => CDN + res + '/' + it.pt + '.jpg';
 
@@ -156,14 +156,16 @@ async function start() {
   for (const k of keys) {
     try {
       const data = await openKey(k);
-      CDN = data.cdn;
+      CDN = data.cdn; if (data.all) general = true;
       for (const [pt, g, ar, s, ts] of data.p) if (!byPt.has(pt)) { const it = { pt, g, ar, s, ts }; byPt.set(pt, it); items.push(it); }
       loaded++;
     } catch (e) { /* skip a broken key, keep the others */ }
   }
   if (!loaded) return fail('לא הצלחנו לפתוח את הקישור. כדאי לבדוק שהוא הועתק במלואו.');
   items.sort((a, b) => a.ts - b.ts || a.pt - b.pt);
-  $('hello').textContent = (name ? 'היי ' + name + '! ' : 'היי! ') + 'ריכזנו כאן ' + plural(items.length) + ' מהחתונה שבהן אתם מופיעים.';
+  $('hello').textContent = general
+    ? (name ? 'היי ' + name + '! ' : '') + 'ריכזנו כאן ' + plural(items.length) + ' מהחתונה.'
+    : (name ? 'היי ' + name + '! ' : 'היי! ') + 'ריכזנו כאן ' + plural(items.length) + ' מהחתונה שבהן אתם מופיעים.';
   if (name) document.title = name + ' · עמליה ונבו';
   drawChips(); render(); $('tools').hidden = false;
 }
