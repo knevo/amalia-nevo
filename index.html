@@ -151,7 +151,7 @@ async function openKey(k) {
   const raw = b64d(k);
   if (raw.length !== 16) throw new Error('bad key');
   const fid = hex(await crypto.subtle.digest('SHA-256', raw)).slice(0, 24);
-  const r = await fetch('p-' + fid + '.bin');
+  const r = await fetch('p-' + fid + '.bin', { cache: 'no-cache' });
   if (!r.ok) throw new Error('missing');
   const buf = new Uint8Array(await r.arrayBuffer());
   const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
@@ -192,8 +192,10 @@ async function start() {
 // face picker (only on links whose data carries people)
 function avatar(p, size) {
   const a = p.av, [x1, y1, x2, y2] = a.b;
-  const W = size / (1.9 * Math.max(x2 - x1, (y2 - y1) / a.ar)), H = W / a.ar;
-  const left = size / 2 - (x1 + x2) / 2 * W, top = size / 2 - (y1 + y2) / 2 * H;
+  // scale so the face fills most of the circle, but never smaller than the circle itself
+  const W = Math.max(size / (1.6 * Math.max(x2 - x1, (y2 - y1) / a.ar)), size, size * a.ar), H = W / a.ar;
+  const left = Math.min(0, Math.max(size - W, size / 2 - (x1 + x2) / 2 * W));
+  const top = Math.min(0, Math.max(size - H, size / 2 - (y1 + y2) / 2 * H));
   const req = Math.min(1200, Math.ceil(W * 2 / 100) * 100);
   return `<span class="av"><img loading="lazy" decoding="async" alt="" data-pt="${+a.pt}" src="${gUrl(a, 'w' + req)}" style="width:${W.toFixed(1)}px;height:${H.toFixed(1)}px;left:${left.toFixed(1)}px;top:${top.toFixed(1)}px"></span>`;
 }

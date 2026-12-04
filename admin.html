@@ -165,7 +165,7 @@ async function unlock(pass) {
   return inflate(new Uint8Array(plain));
 }
 async function personPhotos(p) {
-  const r = await fetch('p-' + p.f + '.bin'); const buf = new Uint8Array(await r.arrayBuffer());
+  const r = await fetch('p-' + p.f + '.bin', { cache: 'no-cache' }); const buf = new Uint8Array(await r.arrayBuffer());
   const key = await crypto.subtle.importKey('raw', b64d(p.k), 'AES-GCM', false, ['decrypt']);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
   return (await inflate(new Uint8Array(plain))).p;
@@ -175,8 +175,10 @@ function avatar(p, size) {
   const a = p.av;
   if (!a) return `<span class="av" style="width:${size}px;height:${size}px"></span>`;
   const [x1, y1, x2, y2] = a.b;
-  const W = size / (1.9 * Math.max(x2 - x1, (y2 - y1) / a.ar)), H = W / a.ar;
-  const left = size / 2 - (x1 + x2) / 2 * W, top = size / 2 - (y1 + y2) / 2 * H;
+  // scale so the face fills most of the circle, but never smaller than the circle itself
+  const W = Math.max(size / (1.6 * Math.max(x2 - x1, (y2 - y1) / a.ar)), size, size * a.ar), H = W / a.ar;
+  const left = Math.min(0, Math.max(size - W, size / 2 - (x1 + x2) / 2 * W));
+  const top = Math.min(0, Math.max(size - H, size / 2 - (y1 + y2) / 2 * H));
   const req = Math.min(2048, Math.ceil(W * 2 / 100) * 100);
   return `<span class="av" style="width:${size}px;height:${size}px"><img loading="lazy" alt="" data-pt="${+a.pt}" src="${GP + esc(a.g)}=w${req}" style="width:${W.toFixed(1)}px;height:${H.toFixed(1)}px;left:${left.toFixed(1)}px;top:${top.toFixed(1)}px"></span>`;
 }
