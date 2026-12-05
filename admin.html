@@ -36,15 +36,21 @@ input,select,textarea{border:1px solid var(--line);background:var(--card);border
 .lockbox{width:min(100%,380px);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 24px}
 .lockbox h1{margin:0 0 6px;font-size:26px;line-height:1.1}
 .lockbox p{margin:0 0 18px;color:var(--muted)}
-.lockbox input{width:100%;margin-bottom:10px}
+.lockbox label{display:block;font-size:14px;color:var(--muted);margin:0 0 4px}
+.lockbox input{width:100%;margin-bottom:12px}
 .lockbox button{width:100%;background:var(--ink);color:var(--bg);border:0;min-height:46px;font-weight:600}
 .err{color:#b4442c;font-size:15px;margin-top:10px}
 </style>
-<section id="lock" class="lockscr">
-  <form id="lockForm" class="lockbox">
+<section id="lock" class="lockscr" hidden>
+  <!-- A real form (no field names, so nothing lands in the URL). After the password checks out it is
+       submitted for real, which is what makes browser and phone password managers offer to save it. -->
+  <form id="lockForm" class="lockbox" action="admin.html" method="get" autocomplete="on">
     <h1>Guest photo links</h1>
-    <p>Enter the admin password to see everyone's faces and links.</p>
-    <input id="pass" type="password" autocomplete="current-password" placeholder="Password" required>
+    <p>Enter the admin password once. This device will remember it.</p>
+    <label for="user">Account</label>
+    <input id="user" type="text" autocomplete="username" value="amalia-nevo" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <label for="pass">Password</label>
+    <input id="pass" type="password" autocomplete="current-password" required autocapitalize="none" autocorrect="off" spellcheck="false">
     <button type="submit" id="unlockBtn">Unlock</button>
     <div id="lockErr" class="err" hidden></div>
   </form>
@@ -69,7 +75,7 @@ details.pop>summary::-webkit-details-marker{display:none}
 </style>
 <div id="app" hidden>
 <header>
-  <div class="hrow"><h1 id="title">Guest photo links</h1><span id="stats" class="stats"></span></div>
+  <div class="hrow"><h1 id="title">Guest photo links</h1><span id="stats" class="stats"></span><button id="lockBtn" title="Forget the password on this device">Lock</button></div>
   <div class="filters">
     <input id="q" type="search" placeholder="Search names" aria-label="Search names">
     <select id="filter" aria-label="Show"><option value="all">Everyone</option><option value="unnamed">Not named yet</option><option value="named">Named</option><option value="unsent">Not sent</option><option value="sent">Sent</option></select>
@@ -154,15 +160,34 @@ const persist = () => { try { localStorage.setItem('wl-state', JSON.stringify(S)
 const b64d = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 async function inflate(bytes) { const st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return JSON.parse(await new Response(st).text()); }
 
-async function unlock(pass) {
-  const r = await fetch('admin.bin'); if (!r.ok) throw new Error('Could not load admin.bin (' + r.status + ')');
-  const buf = new Uint8Array(await r.arrayBuffer());
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: buf.slice(0, 16), iterations: META.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-  let plain;
-  try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(16, 28) }, key, buf.slice(28)); }
-  catch (e) { throw new Error('Wrong password'); }
+// The device remembers the derived key (not the password), so later visits open instantly.
+// If admin.bin is ever rebuilt, the old key stops working and the password is asked again.
+const KEY_STORE = 'wl-admin-key';
+const b64e = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+let binBuf = null;
+async function adminBin() {
+  if (binBuf) return binBuf;
+  const r = await fetch('admin.bin', { cache: 'no-cache' }); if (!r.ok) throw new Error('Could not load admin.bin (' + r.status + ')');
+  return binBuf = new Uint8Array(await r.arrayBuffer());
+}
+async function openWith(key) {
+  const buf = await adminBin();
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(16, 28) }, key, buf.slice(28));
   return inflate(new Uint8Array(plain));
+}
+async function unlock(pass) {
+  const buf = await adminBin();
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: buf.slice(0, 16), iterations: META.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+  let data;
+  try { data = await openWith(key); } catch (e) { throw new Error('Wrong password'); }
+  return { data, raw: new Uint8Array(await crypto.subtle.exportKey('raw', key)) };
+}
+async function unlockStored() {
+  let raw = null; try { raw = localStorage.getItem(KEY_STORE); } catch (e) {}
+  if (!raw) return null;
+  try { return await openWith(await crypto.subtle.importKey('raw', b64d(raw), 'AES-GCM', false, ['decrypt'])); }
+  catch (e) { try { localStorage.removeItem(KEY_STORE); } catch (e2) {} return null; }
 }
 async function personPhotos(p) {
   const r = await fetch('p-' + p.f + '.bin', { cache: 'no-cache' }); const buf = new Uint8Array(await r.arrayBuffer());
@@ -300,21 +325,31 @@ $('bkImport').onclick = () => {
 };
 if (!/^https?:/.test(location.protocol)) { $('baseWrap').hidden = false; $('base').value = S.base; $('base').addEventListener('input', () => { S.base = $('base').value; persist(); }); }
 
-async function enter(pass) {
+function show(data) {
+  D = data; D.people.forEach(p => byId.set(p.id, p));
+  $('lock').remove(); $('app').hidden = false; render();
+}
+let verified = false;
+$('lockForm').addEventListener('submit', async e => {
+  if (verified) return;            // second pass: let the real submission happen
+  e.preventDefault();
   $('unlockBtn').disabled = true; $('unlockBtn').textContent = 'Unlocking…'; $('lockErr').hidden = true;
   try {
-    D = await unlock(pass);
-    D.people.forEach(p => byId.set(p.id, p));
-    try { sessionStorage.setItem('wl-pass', pass); } catch (e) {}
-    $('lock').hidden = true; $('app').hidden = false; render();
-  } catch (e) {
-    $('lockErr').textContent = e.message; $('lockErr').hidden = false;
+    const { data, raw } = await unlock($('pass').value.trim());
+    let stored = false;
+    try { localStorage.setItem(KEY_STORE, b64e(raw)); stored = localStorage.getItem(KEY_STORE) === b64e(raw); } catch (e) {}
+    if (!stored) return show(data);  // private browsing: just open, nothing to reload into
+    verified = true;                 // submit for real: password managers offer to save, the page reloads unlocked
+    const f = $('lockForm'); f.requestSubmit ? f.requestSubmit() : f.submit();
+  } catch (err) {
+    $('lockErr').textContent = err.message; $('lockErr').hidden = false;
     $('unlockBtn').disabled = false; $('unlockBtn').textContent = 'Unlock';
   }
-}
-$('lockForm').addEventListener('submit', e => { e.preventDefault(); enter($('pass').value); });
-let saved = null; try { saved = sessionStorage.getItem('wl-pass'); } catch (e) {}
-if (saved) enter(saved);
+});
+$('lockBtn').onclick = () => { try { localStorage.removeItem(KEY_STORE); } catch (e) {} location.replace(location.pathname); };
+if (location.href.includes('?')) history.replaceState(null, '', location.pathname);
+unlockStored().then(data => { if (data) show(data); else { $('lock').hidden = false; } })
+  .catch(() => { $('lock').hidden = false; });
 }
 </script>
 </body>
